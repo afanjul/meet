@@ -8,7 +8,7 @@ import { RecordingIndicator } from '@/lib/RecordingIndicator';
 import { ConnectionDetails } from '@/lib/types';
 import { LocalUserChoices, RoomContext } from '@livekit/components-react';
 import toast from 'react-hot-toast';
-import { PreJoinScreen } from '@/lib/PreJoinScreen';
+import { JoinTracks, PreJoinScreen } from '@/lib/PreJoinScreen';
 import { Conference, LeftScreen } from '@/lib/Conference';
 import {
   ExternalE2EEKeyProvider,
@@ -19,6 +19,7 @@ import {
   DeviceUnsupportedError,
   RoomConnectOptions,
   RoomEvent,
+  Track,
   TrackPublishDefaults,
   VideoCaptureOptions,
 } from 'livekit-client';
@@ -45,6 +46,7 @@ export function PageClientImpl(props: {
     undefined,
   );
   const [left, setLeft] = React.useState(false);
+  const joinTracks = React.useRef<JoinTracks>({});
 
   // DNS and TLS state is cached by the browser, not the Room, so warming up on a separate Room
   // speeds up the conference Room's connect.
@@ -54,27 +56,31 @@ export function PageClientImpl(props: {
     }
   }, [props.serverUrl]);
 
-  const handlePreJoinSubmit = React.useCallback(async (values: LocalUserChoices) => {
-    setPreJoinChoices(values);
-    const url = new URL(CONN_DETAILS_ENDPOINT, window.location.origin);
-    url.searchParams.append('roomName', props.roomName);
-    url.searchParams.append('participantName', values.username);
-    if (props.region) {
-      url.searchParams.append('region', props.region);
-    }
-    // El enlace de la reunión lleva una firma (?k=...) que el servidor valida.
-    const k = new URLSearchParams(window.location.search).get('k');
-    if (k) {
-      url.searchParams.append('k', k);
-    }
-    const connectionDetailsResp = await fetch(url.toString());
-    if (!connectionDetailsResp.ok) {
-      window.location.href = '/?acceso=denegado';
-      return;
-    }
-    const connectionDetailsData = await connectionDetailsResp.json();
-    setConnectionDetails(connectionDetailsData);
-  }, []);
+  const handlePreJoinSubmit = React.useCallback(
+    async (values: LocalUserChoices, tracks: JoinTracks) => {
+      joinTracks.current = tracks;
+      setPreJoinChoices(values);
+      const url = new URL(CONN_DETAILS_ENDPOINT, window.location.origin);
+      url.searchParams.append('roomName', props.roomName);
+      url.searchParams.append('participantName', values.username);
+      if (props.region) {
+        url.searchParams.append('region', props.region);
+      }
+      // El enlace de la reunión lleva una firma (?k=...) que el servidor valida.
+      const k = new URLSearchParams(window.location.search).get('k');
+      if (k) {
+        url.searchParams.append('k', k);
+      }
+      const connectionDetailsResp = await fetch(url.toString());
+      if (!connectionDetailsResp.ok) {
+        window.location.href = '/?acceso=denegado';
+        return;
+      }
+      const connectionDetailsData = await connectionDetailsResp.json();
+      setConnectionDetails(connectionDetailsData);
+    },
+    [],
+  );
 
   if (left) {
     return (
@@ -92,6 +98,7 @@ export function PageClientImpl(props: {
         <VideoConferenceComponent
           connectionDetails={connectionDetails}
           userChoices={preJoinChoices}
+          initialTracks={joinTracks.current}
           onLeave={() => setLeft(true)}
           options={{
             codec: props.codec,
@@ -107,6 +114,8 @@ export function PageClientImpl(props: {
 function VideoConferenceComponent(props: {
   onLeave: () => void;
   userChoices: LocalUserChoices;
+  /** Cámara y micro de la vista previa, ya abiertos y con el fondo aplicado. */
+  initialTracks: JoinTracks;
   connectionDetails: ConnectionDetails;
   options: {
     hq: boolean;
@@ -121,15 +130,18 @@ function VideoConferenceComponent(props: {
   const [e2eeSetupComplete, setE2eeSetupComplete] = React.useState(false);
 
   const roomOptions = React.useMemo((): RoomOptions => {
-    let videoCodec: VideoCodec | undefined = props.options.codec ? props.options.codec : 'vp9';
+    let videoCodec: VideoCodec | undefined = props.options.codec ? props.options.codec : 'vp8';
     if (e2eeEnabled && (videoCodec === 'av1' || videoCodec === 'vp9')) {
       videoCodec = undefined;
     }
     const videoCaptureDefaults: VideoCaptureOptions = {
       deviceId: props.userChoices.videoDeviceId ?? undefined,
       resolution: props.options.hq ? VideoPresets.h2160 : VideoPresets.h720,
-      // Fondo elegido en la pantalla previa o en una visita anterior.
-      processor: createBackgroundProcessor(loadBackground()),
+      // Fondo para cuando la sala tenga que abrir la cámara ella misma. Si llega la cámara de la
+      // vista previa, ya trae su procesador y no hace falta crear otro.
+      processor: props.initialTracks.video
+        ? undefined
+        : createBackgroundProcessor(loadBackground()),
     };
     const publishDefaults: TrackPublishDefaults = {
       dtx: false,
@@ -197,15 +209,22 @@ function VideoConferenceComponent(props: {
         .catch((error) => {
           handleError(error);
         });
+      // Se publican las pistas de la vista previa (LiveKit espera a la conexión): ni la cámara
+      // se apaga y vuelve a abrir, ni el fondo se reinicia. Si no hay, se abren de nuevo.
+      const { video, audio } = props.initialTracks;
       if (props.userChoices.videoEnabled) {
-        room.localParticipant.setCameraEnabled(true).catch((error) => {
-          handleError(error);
-        });
+        const publish =
+          video && !video.isStopped
+            ? room.localParticipant.publishTrack(video, { source: Track.Source.Camera })
+            : room.localParticipant.setCameraEnabled(true);
+        publish.catch((error) => handleError(error));
       }
       if (props.userChoices.audioEnabled) {
-        room.localParticipant.setMicrophoneEnabled(true).catch((error) => {
-          handleError(error);
-        });
+        const publish =
+          audio && !audio.isStopped
+            ? room.localParticipant.publishTrack(audio, { source: Track.Source.Microphone })
+            : room.localParticipant.setMicrophoneEnabled(true);
+        publish.catch((error) => handleError(error));
       }
     }
     return () => {

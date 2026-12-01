@@ -150,3 +150,39 @@ export function sameBackground(a: BackgroundChoice, b: BackgroundChoice): boolea
   if (a.type === 'image' && b.type === 'image') return a.src === b.src;
   return true;
 }
+
+// Ficheros que descarga MediaPipe al activar el primer fondo (unos 9,7 MB en total).
+// Deben coincidir con la versión de @mediapipe/tasks-vision que usa @livekit/track-processors
+// (ver "dependencies" en su dist/index.mjs). Si no coinciden, la precarga solo desperdicia bytes.
+const MEDIAPIPE_ASSETS = [
+  'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm/vision_wasm_internal.js',
+  'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm/vision_wasm_internal.wasm',
+  'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite',
+];
+
+let warmedUp = false;
+
+/**
+ * Descarga en segundo plano el motor de fondos para que activarlo (en la pantalla previa o
+ * en la sala) no espere a la red. Solo cuando el navegador está libre, nunca con ahorro de
+ * datos o red lenta, y en móvil solo si la persona ya usa un fondo.
+ */
+export function warmUpBackgroundEffects() {
+  if (warmedUp || !backgroundEffectsSupported()) return;
+  const conn = (
+    navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }
+  ).connection;
+  if (conn?.saveData || /2g/.test(conn?.effectiveType ?? '')) return;
+  const inUse = loadBackground().type !== 'none';
+  if (!inUse && !window.matchMedia('(pointer: fine)').matches) return;
+  warmedUp = true;
+  const run = () => {
+    for (const url of MEDIAPIPE_ASSETS) {
+      fetch(url, { mode: 'cors', credentials: 'omit', priority: 'low' } as RequestInit).catch(
+        () => {},
+      );
+    }
+  };
+  if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 5000 });
+  else setTimeout(run, 2000);
+}

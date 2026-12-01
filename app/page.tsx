@@ -1,10 +1,11 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Link2, MonitorUp, ShieldCheck, Video } from 'lucide-react';
 import { Brand } from '@/lib/Brand';
 import { initials } from '@/lib/devices';
+import { warmUpBackgroundEffects } from '@/lib/background';
 import type { ActiveRoom } from './api/rooms/route';
 import styles from '../styles/Landing.module.css';
 
@@ -86,6 +87,7 @@ function Home() {
   const params = useSearchParams();
   const [admin, setAdmin] = useState<Admin>('unknown');
   const [rooms, setRooms] = useState<ActiveRoom[] | null>(null);
+  const prefetched = useRef(new Set<string>());
   const [pin, setPin] = useState('');
   const [link, setLink] = useState('');
   const [busy, setBusy] = useState(false);
@@ -103,9 +105,26 @@ function Home() {
       return false;
     }
     setAdmin('yes');
-    if (resp.ok) setRooms((await resp.json()) as ActiveRoom[]);
+    if (resp.ok) {
+      const list = (await resp.json()) as ActiveRoom[];
+      setRooms(list);
+      // Precarga la sala para que "Unirme" abra al instante (una vez por sala).
+      for (const r of list) {
+        if (prefetched.current.has(r.name)) continue;
+        prefetched.current.add(r.name);
+        router.prefetch(`/rooms/${r.name}?k=${r.k}`);
+      }
+    }
     return true;
-  }, []);
+  }, [router]);
+
+  // Mientras se elige sala, el navegador va bajando el motor de fondos.
+  // También el código de la sala: la ruta no comprueba nada en el servidor, así que precargar
+  // un nombre cualquiera deja listo el JavaScript para la sala que se cree.
+  useEffect(() => {
+    warmUpBackgroundEffects();
+    router.prefetch('/rooms/precarga');
+  }, [router]);
 
   // Al cargar: ¿este navegador ya tiene la cookie? Si no, prueba con el PIN antiguo.
   useEffect(() => {

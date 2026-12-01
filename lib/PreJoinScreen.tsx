@@ -19,6 +19,7 @@ import {
   backgroundEffectsSupported,
   loadBackground,
   saveBackground,
+  warmUpBackgroundEffects,
 } from './background';
 import { deviceLabel, initials, JoinPrefs, loadPrefs, savePrefs, useDevices } from './devices';
 
@@ -35,9 +36,12 @@ function mediaErrorText(e: unknown, what: 'cámara' | 'micrófono') {
   return `No se pudo abrir ${the}.`;
 }
 
+/** Pistas de la vista previa que pasan a la sala, para no volver a abrir cámara y micro. */
+export type JoinTracks = { video?: LocalVideoTrack; audio?: LocalAudioTrack };
+
 export function PreJoinScreen(props: {
   roomName: string;
-  onSubmit: (choices: LocalUserChoices) => Promise<void> | void;
+  onSubmit: (choices: LocalUserChoices, tracks: JoinTracks) => Promise<void> | void;
 }) {
   const [prefs, setPrefs] = React.useState<JoinPrefs>({
     username: '',
@@ -55,10 +59,13 @@ export function PreJoinScreen(props: {
   const [copied, setCopied] = React.useState(false);
   const videoEl = React.useRef<HTMLVideoElement>(null);
   const nameRef = React.useRef<HTMLInputElement>(null);
+  // Al entrar, las pistas pasan a la sala: desmontar esta pantalla no debe pararlas.
+  const handedOff = React.useRef(false);
 
   React.useEffect(() => {
     setPrefs(loadPrefs());
     setBackground(loadBackground());
+    warmUpBackgroundEffects();
     setEffects(backgroundEffectsSupported());
     setReady(true);
   }, []);
@@ -94,7 +101,7 @@ export function PreJoinScreen(props: {
       .catch((e) => alive && setVideoError(mediaErrorText(e, 'cámara')));
     return () => {
       alive = false;
-      created?.stop();
+      if (!handedOff.current) created?.stop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, prefs.videoEnabled, prefs.videoDeviceId]);
@@ -119,7 +126,7 @@ export function PreJoinScreen(props: {
       .catch((e) => alive && setAudioError(mediaErrorText(e, 'micrófono')));
     return () => {
       alive = false;
-      created?.stop();
+      if (!handedOff.current) created?.stop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, prefs.audioEnabled, prefs.audioDeviceId]);
@@ -154,14 +161,25 @@ export function PreJoinScreen(props: {
       return;
     }
     setJoining(true);
+    const audioEnabled = prefs.audioEnabled && !audioError;
+    const videoEnabled = prefs.videoEnabled && !videoError;
+    handedOff.current = true;
     try {
-      await props.onSubmit({
-        username: name,
-        audioEnabled: prefs.audioEnabled && !audioError,
-        videoEnabled: prefs.videoEnabled && !videoError,
-        audioDeviceId: prefs.audioDeviceId ?? '',
-        videoDeviceId: prefs.videoDeviceId ?? '',
-      });
+      await props.onSubmit(
+        {
+          username: name,
+          audioEnabled,
+          videoEnabled,
+          audioDeviceId: prefs.audioDeviceId ?? '',
+          videoDeviceId: prefs.videoDeviceId ?? '',
+        },
+        {
+          video: videoEnabled ? videoTrack : undefined,
+          audio: audioEnabled ? audioTrack : undefined,
+        },
+      );
+    } catch {
+      handedOff.current = false;
     } finally {
       setJoining(false);
     }

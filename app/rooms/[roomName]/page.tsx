@@ -21,7 +21,8 @@ export default async function Page({
   const codec =
     typeof _searchParams.codec === 'string' && isVideoCodec(_searchParams.codec)
       ? _searchParams.codec
-      : 'vp9';
+      : // VP8: en Mac y móvil, VP9 se codifica sin ayuda del hardware y carga mucho la CPU.
+        'vp8';
   const hq = _searchParams.hq === 'true' ? true : false;
   const singlePC = _searchParams.singlePC !== 'false';
   const serverUrl = process.env.LIVEKIT_URL
