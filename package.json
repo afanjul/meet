@@ -16,12 +16,12 @@
     "@datadog/browser-logs": "^5.23.3",
     "@livekit/components-react": "2.9.25",
     "@livekit/components-styles": "1.2.0",
-    "@livekit/krisp-noise-filter": "0.4.5",
+    "@livekit/krisp-noise-filter": "0.4.6",
     "@livekit/track-processors": "^0.8.0",
-    "livekit-client": "2.24.0",
-    "livekit-server-sdk": "2.19.3",
+    "livekit-client": "2.25.0",
+    "livekit-server-sdk": "2.20.1",
     "lucide-react": "0.468.0",
-    "next": "15.5.21",
+    "next": "15.5.29",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-hot-toast": "^2.5.2",
@@ -36,7 +36,7 @@
     "prettier": "3.8.3",
     "source-map-loader": "^5.0.0",
     "typescript": "5.9.3",
-    "vitest": "^3.2.4"
+    "vitest": "^4.0.0"
   },
   "engines": {
     "node": ">=18"
