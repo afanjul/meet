@@ -2,18 +2,11 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import React, { Suspense, useEffect, useState } from 'react';
+import { ArrowRight, Link2, MonitorUp, ShieldCheck, Video } from 'lucide-react';
+import { Brand } from '@/lib/Brand';
 import styles from '../styles/Landing.module.css';
 
 const PIN_KEY = 'meet-pin';
-
-function Chip(props: { children: React.ReactNode; icon: React.ReactNode }) {
-  return (
-    <span className={styles.chip}>
-      {props.icon}
-      {props.children}
-    </span>
-  );
-}
 
 function Home() {
   const router = useRouter();
@@ -21,8 +14,10 @@ function Home() {
   const [pin, setPin] = useState('');
   const [link, setLink] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(
-    params?.get('acceso') === 'denegado' ? 'Ese enlace no es válido o ha caducado.' : null,
+  const [error, setError] = useState<{ field: 'pin' | 'link'; text: string } | null>(
+    params?.get('acceso') === 'denegado'
+      ? { field: 'link', text: 'Ese enlace no es válido o ha caducado.' }
+      : null,
   );
 
   // Recuerda el PIN en este navegador para que crear una reunión sea un clic.
@@ -44,7 +39,7 @@ function Home() {
         body: JSON.stringify({ pin }),
       });
       if (resp.status === 401) {
-        setError('PIN incorrecto.');
+        setError({ field: 'pin', text: 'El PIN no es correcto.' });
         setBusy(false);
         return;
       }
@@ -55,7 +50,7 @@ function Home() {
       } catch {}
       router.push(`/rooms/${room}?k=${k}`);
     } catch {
-      setError('No se pudo crear la reunión. Inténtalo de nuevo.');
+      setError({ field: 'pin', text: 'No se pudo crear la reunión. Prueba otra vez.' });
       setBusy(false);
     }
   }
@@ -68,131 +63,119 @@ function Home() {
       if (!url.pathname.startsWith('/rooms/') || !url.searchParams.get('k')) throw new Error();
       router.push(`${url.pathname}${url.search}`);
     } catch {
-      setError('Pega el enlace completo de la reunión.');
+      setError({ field: 'link', text: 'Pega el enlace completo que te han enviado.' });
     }
   }
 
   return (
-    <div className={styles.content}>
-      <div className={styles.brand}>
-        <div className={styles.logo} aria-hidden="true">
-          <svg viewBox="0 0 24 24">
-            <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h7A2.5 2.5 0 0 1 16 6.5v2.1l3.7-2.5a.9.9 0 0 1 1.4.75v10.3a.9.9 0 0 1-1.4.75L16 15.4v2.1a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 4 17.5v-11Z" />
-          </svg>
-        </div>
-        <span className={styles.brandName}>Meet</span>
-      </div>
+    <div className={styles.shell}>
+      <header className={styles.header}>
+        <Brand />
+      </header>
 
-      <div className={styles.hero}>
-        <h1 className={styles.title}>
-          Reuniones al instante.
-          <br />
-          <em>Sin complicaciones.</em>
-        </h1>
-        <p className={styles.subtitle}>
-          Vídeo, audio y pantalla compartida en alta calidad. Crea una sala y comparte el enlace.
-        </p>
-      </div>
-
-      <div className={styles.card}>
-        <form onSubmit={startMeeting} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-          <div>
-            <label className={styles.label} htmlFor="pin">
-              PIN para crear reuniones
-            </label>
-            <input
-              id="pin"
-              className={styles.input}
-              type="password"
-              inputMode="text"
-              autoComplete="current-password"
-              placeholder="••••••••"
-              value={pin}
-              onChange={(e) => setPin(e.target.value)}
-              required
-            />
-          </div>
-          <button className={styles.primary} type="submit" disabled={busy || pin.length === 0}>
-            {busy ? 'Creando sala…' : 'Nueva reunión'}
-          </button>
-        </form>
-
-        <div className={styles.divider}>o</div>
-
-        <form onSubmit={joinWithLink}>
-          <label className={styles.label} htmlFor="link">
-            ¿Te han invitado? Pega el enlace
-          </label>
-          <div className={styles.joinRow}>
-            <input
-              id="link"
-              className={styles.input}
-              type="text"
-              placeholder="https://meet.mypalbin.com/rooms/…"
-              value={link}
-              onChange={(e) => setLink(e.target.value)}
-              required
-            />
-            <button className={styles.ghost} type="submit">
-              Unirme
-            </button>
-          </div>
-        </form>
-
-        {error && (
-          <p className={styles.error} role="alert">
-            {error}
+      <main className={styles.main}>
+        <section className={styles.intro}>
+          <h1 className={styles.title}>Videollamadas del equipo, directas en el navegador.</h1>
+          <p className={styles.lead}>
+            Crea una sala con el PIN y envía el enlace. Quien lo recibe entra sin cuenta y sin
+            instalar nada.
           </p>
-        )}
-      </div>
+          <ul className={styles.facts}>
+            <li>
+              <MonitorUp aria-hidden="true" />
+              Pantalla compartida hasta 1440p
+            </li>
+            <li>
+              <Video aria-hidden="true" />
+              Fondo desenfocado o con imagen
+            </li>
+            <li>
+              <ShieldCheck aria-hidden="true" />
+              Servidor propio, enlaces firmados
+            </li>
+          </ul>
+        </section>
 
-      <div className={styles.chips}>
-        <Chip
-          icon={
-            <svg viewBox="0 0 24 24">
-              <rect x="3" y="4" width="18" height="12" rx="2" />
-              <path d="M8 20h8M12 16v4" />
-            </svg>
-          }
-        >
-          Compartir pantalla
-        </Chip>
-        <Chip
-          icon={
-            <svg viewBox="0 0 24 24">
-              <path d="M12 3v18M7 8v8M17 8v8M2 11v2M22 11v2" />
-            </svg>
-          }
-        >
-          Audio y vídeo HD
-        </Chip>
-        <Chip
-          icon={
-            <svg viewBox="0 0 24 24">
-              <circle cx="12" cy="8" r="3.5" />
-              <path d="M5 20a7 7 0 0 1 14 0" />
-            </svg>
-          }
-        >
-          Sin instalar ni crear cuenta
-        </Chip>
-      </div>
+        <section className={styles.panel} aria-label="Empezar">
+          <form onSubmit={startMeeting} className={styles.block} noValidate>
+            <h2 className={styles.blockTitle}>Nueva reunión</h2>
+            <div className="field">
+              <label className="label" htmlFor="pin">
+                PIN de la organización
+              </label>
+              <input
+                id="pin"
+                className="input"
+                type="password"
+                autoComplete="current-password"
+                placeholder="Tu PIN"
+                value={pin}
+                onChange={(e) => setPin(e.target.value)}
+                aria-invalid={error?.field === 'pin'}
+                aria-describedby={error?.field === 'pin' ? 'pin-error' : undefined}
+              />
+              {error?.field === 'pin' && (
+                <p id="pin-error" className={styles.error} role="alert">
+                  {error.text}
+                </p>
+              )}
+            </div>
+            <button
+              className="btn btn--primary btn--block"
+              type="submit"
+              disabled={busy || pin.length === 0}
+            >
+              {busy ? 'Creando la sala…' : 'Crear reunión'}
+              {!busy && <ArrowRight aria-hidden="true" />}
+            </button>
+          </form>
+
+          <div className={styles.or}>
+            <span>o</span>
+          </div>
+
+          <form onSubmit={joinWithLink} className={styles.block} noValidate>
+            <h2 className={styles.blockTitle}>Unirse con un enlace</h2>
+            <div className={styles.joinRow}>
+              <div className="field" style={{ flex: 1 }}>
+                <label className="sr-only" htmlFor="link">
+                  Enlace de la reunión
+                </label>
+                <div className={styles.inputIcon}>
+                  <Link2 aria-hidden="true" />
+                  <input
+                    id="link"
+                    className="input"
+                    type="url"
+                    inputMode="url"
+                    placeholder="Pega el enlace de invitación"
+                    value={link}
+                    onChange={(e) => setLink(e.target.value)}
+                    aria-invalid={error?.field === 'link'}
+                    aria-describedby={error?.field === 'link' ? 'link-error' : undefined}
+                  />
+                </div>
+              </div>
+              <button className="btn btn--secondary" type="submit" disabled={link.trim() === ''}>
+                Unirme
+              </button>
+            </div>
+            {error?.field === 'link' && (
+              <p id="link-error" className={styles.error} role="alert">
+                {error.text}
+              </p>
+            )}
+          </form>
+        </section>
+      </main>
     </div>
   );
 }
 
 export default function Page() {
   return (
-    <main className={styles.page}>
-      <div className={styles.aurora} aria-hidden="true">
-        <div className={`${styles.blob} ${styles.blob1}`} />
-        <div className={`${styles.blob} ${styles.blob2}`} />
-        <div className={`${styles.blob} ${styles.blob3}`} />
-      </div>
-      <div className={styles.grid} aria-hidden="true" />
-      <Suspense fallback={null}>
-        <Home />
-      </Suspense>
-    </main>
+    <Suspense fallback={null}>
+      <Home />
+    </Suspense>
   );
 }

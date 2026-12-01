@@ -1,0 +1,72 @@
+.picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: var(--s-2);
+  width: 100%;
+}
+
+.option {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  min-height: 44px;
+  padding: 0;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  background-color: var(--surface-2);
+  background-size: cover;
+  background-position: center;
+  color: var(--ink-2);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  transition:
+    transform var(--m-out) var(--ease),
+    border-color var(--m-out) var(--ease),
+    box-shadow var(--m-out) var(--ease);
+}
+.option svg {
+  position: relative;
+  width: 18px;
+  height: 18px;
+}
+
+.option[aria-checked='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* Miniatura del desenfoque: la foto del despacho borrosa. */
+.blur::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  background: url('../public/background-images/samantha-gades-BlIhVfXbi9s-unsplash.jpg') center /
+    cover;
+  filter: blur(6px) brightness(0.7);
+}
+.blur svg {
+  color: #fff;
+}
+
+.upload {
+  border-style: dashed;
+  background: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .option:hover {
+    transform: translateY(-1px);
+    border-color: rgba(255, 255, 255, 0.3);
+    transition-duration: var(--m-in);
+  }
+}
+.option:active {
+  transform: scale(0.985);
+}
+
+.note {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
