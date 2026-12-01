@@ -44,7 +44,11 @@ export function loadPrefs(): JoinPrefs {
   const fallback: JoinPrefs = { username: '', audioEnabled: true, videoEnabled: true };
   try {
     const raw = localStorage.getItem(PREFS_KEY);
-    return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
+    if (raw) return { ...fallback, ...JSON.parse(raw) };
+    // La pantalla previa de LiveKit (versión anterior) guardaba el nombre en otra clave.
+    const legacy = JSON.parse(localStorage.getItem('lk-user-choices') ?? 'null');
+    if (typeof legacy?.username === 'string') return { ...fallback, username: legacy.username };
+    return fallback;
   } catch {
     return fallback;
   }
