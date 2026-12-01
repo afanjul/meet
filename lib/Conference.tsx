@@ -106,9 +106,23 @@ function Tile() {
 /* Menú de dispositivo (flecha junto a micro y cámara)                 */
 /* ------------------------------------------------------------------ */
 
-function DeviceMenu({ kind, label }: { kind: MediaDeviceKind; label: string }) {
+/**
+ * Lista de dispositivos, leída al montarse. Se monta solo con el menú o los ajustes abiertos:
+ * así se vuelve a leer cada vez (si se leyó antes del permiso del navegador, salía vacía).
+ */
+function useDeviceList(kind: MediaDeviceKind) {
   const room = useRoomContext();
-  const { devices, activeDeviceId, setActiveMediaDevice } = useMediaDeviceSelect({ kind, room });
+  const [denied, setDenied] = React.useState(false);
+  const onError = React.useCallback((e: Error) => {
+    if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') setDenied(true);
+  }, []);
+  const select = useMediaDeviceSelect({ kind, room, onError });
+  const devices = select.devices.filter((d) => d.deviceId !== '');
+  const empty = denied ? 'Sin permiso del navegador' : 'Sin dispositivos';
+  return { ...select, devices, empty };
+}
+
+function DeviceMenu({ kind, label }: { kind: MediaDeviceKind; label: string }) {
   const [open, setOpen] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
 
@@ -138,37 +152,43 @@ function DeviceMenu({ kind, label }: { kind: MediaDeviceKind; label: string }) {
       >
         <ChevronUp />
       </button>
-      {open && (
-        <div className={styles.menu} role="menu">
-          <p className={styles.menuTitle}>{label[0].toUpperCase() + label.slice(1)}</p>
-          {devices.length === 0 && <p className={styles.menuEmpty}>No hay dispositivos</p>}
-          {devices.map((d, i) => {
-            const active =
-              d.deviceId === activeDeviceId ||
-              (activeDeviceId === 'default' &&
-                i === 0 &&
-                !devices.some((x) => x.deviceId === 'default'));
-            return (
-              <button
-                key={d.deviceId}
-                type="button"
-                role="menuitemradio"
-                aria-checked={active}
-                className={styles.menuItem}
-                onClick={() => {
-                  setActiveMediaDevice(d.deviceId).catch(() =>
-                    toast.error('No se pudo cambiar el dispositivo.'),
-                  );
-                  setOpen(false);
-                }}
-              >
-                <span>{deviceLabel(d, i, label)}</span>
-                {active && <Check aria-hidden="true" />}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {open && <DeviceMenuList kind={kind} label={label} onDone={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+function DeviceMenuList(props: { kind: MediaDeviceKind; label: string; onDone: () => void }) {
+  const { kind, label } = props;
+  const { devices, activeDeviceId, setActiveMediaDevice, empty } = useDeviceList(kind);
+  return (
+    <div className={styles.menu} role="menu">
+      <p className={styles.menuTitle}>{label[0].toUpperCase() + label.slice(1)}</p>
+      {devices.length === 0 && <p className={styles.menuEmpty}>{empty}</p>}
+      {devices.map((d, i) => {
+        const active =
+          d.deviceId === activeDeviceId ||
+          (activeDeviceId === 'default' &&
+            i === 0 &&
+            !devices.some((x) => x.deviceId === 'default'));
+        return (
+          <button
+            key={d.deviceId}
+            type="button"
+            role="menuitemradio"
+            aria-checked={active}
+            className={styles.menuItem}
+            onClick={() => {
+              setActiveMediaDevice(d.deviceId).catch(() =>
+                toast.error('No se pudo cambiar el dispositivo.'),
+              );
+              props.onDone();
+            }}
+          >
+            <span>{deviceLabel(d, i, label)}</span>
+            {active && <Check aria-hidden="true" />}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -453,8 +473,7 @@ function ChatPanel(props: {
 /* ------------------------------------------------------------------ */
 
 function DeviceSelect({ kind, label }: { kind: MediaDeviceKind; label: string }) {
-  const room = useRoomContext();
-  const { devices, activeDeviceId, setActiveMediaDevice } = useMediaDeviceSelect({ kind, room });
+  const { devices, activeDeviceId, setActiveMediaDevice, empty } = useDeviceList(kind);
   const id = `settings-${kind}`;
   return (
     <div className="field">
@@ -472,7 +491,7 @@ function DeviceSelect({ kind, label }: { kind: MediaDeviceKind; label: string })
           )
         }
       >
-        {devices.length === 0 && <option value="">Sin dispositivos</option>}
+        {devices.length === 0 && <option value="">{empty}</option>}
         {devices.map((d, i) => (
           <option key={d.deviceId} value={d.deviceId}>
             {deviceLabel(d, i, label)}
@@ -537,13 +556,13 @@ function SettingsDialog(props: { open: boolean; onClose: () => void; onCopyLink:
 
         <section className={styles.dialogSection}>
           <h3 className={styles.sectionTitle}>Audio</h3>
-          <DeviceSelect kind="audioinput" label="Micrófono" />
-          {canPickSpeaker && <DeviceSelect kind="audiooutput" label="Altavoz" />}
+          {props.open && <DeviceSelect kind="audioinput" label="Micrófono" />}
+          {props.open && canPickSpeaker && <DeviceSelect kind="audiooutput" label="Altavoz" />}
         </section>
 
         <section className={styles.dialogSection}>
           <h3 className={styles.sectionTitle}>Vídeo</h3>
-          <DeviceSelect kind="videoinput" label="Cámara" />
+          {props.open && <DeviceSelect kind="videoinput" label="Cámara" />}
           {effects && (
             <div className="field">
               <span className="label">Fondo</span>
