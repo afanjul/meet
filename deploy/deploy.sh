@@ -2,7 +2,10 @@
 # Despliegue de Meet en el CT 141 (services.mypalbin.com).
 #
 # Uso, desde el portátil:
-#   git push deploy main && ssh meet /opt/meet-deploy.sh
+#   git push --no-verify deploy main && ssh meet /opt/meet-deploy.sh
+#
+# --no-verify salta el hook de Git LFS: el repo bare del CT no sirve LFS por SSH.
+# Las imágenes LFS se descargan aquí desde el fork público de GitHub.
 #
 # Qué hace:
 #   1. Guarda el commit actual de /opt/livekit-meet para poder volver atrás.
@@ -43,13 +46,20 @@ healthy() {
   return 1
 }
 
-git checkout -q -f -B main "$target"
+LFS_URL=https://github.com/afanjul/meet.git/info/lfs
+
+checkout() {
+  git -C "$APP" checkout -q -f -B main "$1"
+  git -C "$APP" -c lfs.url="$LFS_URL" lfs pull
+}
+
+checkout "$target"
 rebuild
 if healthy; then
   echo "OK: desplegado $(git -C "$APP" log --oneline -1)"
 else
   echo "ERROR: la portada no responde 200. Volviendo a $previous" >&2
-  git -C "$APP" checkout -q -f -B main "$previous"
+  checkout "$previous"
   rebuild
   healthy && echo "Restaurado $previous" >&2
   exit 1
