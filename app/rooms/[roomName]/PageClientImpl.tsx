@@ -34,6 +34,22 @@ const CONN_DETAILS_ENDPOINT =
   process.env.NEXT_PUBLIC_CONN_DETAILS_ENDPOINT ?? '/api/connection-details';
 const SHOW_SETTINGS_MENU = process.env.NEXT_PUBLIC_SHOW_SETTINGS_MENU == 'true';
 
+function CopyLinkButton() {
+  const [copied, setCopied] = React.useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {}
+  };
+  return (
+    <button className="lk-button" onClick={copy}>
+      {copied ? 'Enlace copiado' : 'Copiar enlace de la reunión'}
+    </button>
+  );
+}
+
 export function PageClientImpl(props: {
   roomName: string;
   serverUrl?: string;
@@ -72,7 +88,16 @@ export function PageClientImpl(props: {
     if (props.region) {
       url.searchParams.append('region', props.region);
     }
+    // El enlace de la reunión lleva una firma (?k=...) que el servidor valida.
+    const k = new URLSearchParams(window.location.search).get('k');
+    if (k) {
+      url.searchParams.append('k', k);
+    }
     const connectionDetailsResp = await fetch(url.toString());
+    if (!connectionDetailsResp.ok) {
+      window.location.href = '/?acceso=denegado';
+      return;
+    }
     const connectionDetailsData = await connectionDetailsResp.json();
     setConnectionDetails(connectionDetailsData);
   }, []);
@@ -81,12 +106,22 @@ export function PageClientImpl(props: {
   return (
     <main data-lk-theme="default" style={{ height: '100%' }}>
       {connectionDetails === undefined || preJoinChoices === undefined ? (
-        <div style={{ display: 'grid', placeItems: 'center', height: '100%' }}>
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '1rem',
+            height: '100%',
+          }}
+        >
           <PreJoin
             defaults={preJoinDefaults}
             onSubmit={handlePreJoinSubmit}
             onError={handlePreJoinError}
           />
+          <CopyLinkButton />
         </div>
       ) : (
         <VideoConferenceComponent

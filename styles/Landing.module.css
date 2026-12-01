@@ -1,0 +1,302 @@
+.page {
+  position: relative;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem 1rem;
+  overflow: hidden;
+  background: #07070c;
+  color: #f3f4f8;
+  font-family: var(--lk-font-family, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+}
+
+/* Fondo: manchas de color difuminadas que flotan despacio */
+.aurora {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.blob {
+  position: absolute;
+  width: 46vmax;
+  height: 46vmax;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.5;
+  will-change: transform;
+}
+.blob1 {
+  background: #4f5bff;
+  top: -18vmax;
+  left: -12vmax;
+  animation: drift1 22s ease-in-out infinite alternate;
+}
+.blob2 {
+  background: #12c4e0;
+  bottom: -22vmax;
+  right: -14vmax;
+  opacity: 0.38;
+  animation: drift2 26s ease-in-out infinite alternate;
+}
+.blob3 {
+  background: #d946ef;
+  width: 34vmax;
+  height: 34vmax;
+  top: 30%;
+  right: 8%;
+  opacity: 0.26;
+  animation: drift3 30s ease-in-out infinite alternate;
+}
+@keyframes drift1 {
+  to {
+    transform: translate(12vmax, 8vmax) scale(1.12);
+  }
+}
+@keyframes drift2 {
+  to {
+    transform: translate(-10vmax, -9vmax) scale(1.08);
+  }
+}
+@keyframes drift3 {
+  to {
+    transform: translate(-14vmax, 10vmax) scale(0.92);
+  }
+}
+.grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse at center, #000 20%, transparent 72%);
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 20%, transparent 72%);
+}
+
+.content {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.75rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.logo {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #5b6cff 0%, #22d3ee 100%);
+  box-shadow: 0 8px 28px rgba(91, 108, 255, 0.45);
+}
+.logo svg {
+  width: 22px;
+  height: 22px;
+  fill: #fff;
+}
+.brandName {
+  font-size: 1.35rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.hero {
+  text-align: center;
+}
+.title {
+  margin: 0;
+  font-size: clamp(2.1rem, 8vw, 3rem);
+  line-height: 1.04;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  background: linear-gradient(180deg, #ffffff 30%, #a9b2d6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.title em {
+  font-style: normal;
+  background: linear-gradient(90deg, #7c8cff, #22d3ee 60%, #e879f9);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.subtitle {
+  margin: 0.9rem 0 0;
+  color: #9aa1b8;
+  font-size: 1.02rem;
+  line-height: 1.5;
+}
+
+.card {
+  width: 100%;
+  padding: 1.4rem;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.label {
+  display: block;
+  margin: 0 0 0.45rem;
+  font-size: 0.8rem;
+  font-weight: 550;
+  letter-spacing: 0.02em;
+  color: #9aa1b8;
+}
+
+.input {
+  width: 100%;
+  height: 3rem;
+  padding: 0 1rem;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(8, 9, 16, 0.6);
+  color: #f3f4f8;
+  font: inherit;
+  font-size: 1rem;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input::placeholder {
+  color: #596078;
+}
+.input:focus {
+  border-color: #6f7dff;
+  box-shadow: 0 0 0 4px rgba(111, 125, 255, 0.22);
+}
+
+.primary {
+  width: 100%;
+  height: 3.1rem;
+  border: 0;
+  border-radius: 13px;
+  font: inherit;
+  font-size: 1.02rem;
+  font-weight: 650;
+  color: #fff;
+  cursor: pointer;
+  background: linear-gradient(135deg, #5b6cff 0%, #3f8cff 55%, #22b8e0 100%);
+  box-shadow: 0 10px 28px rgba(79, 110, 255, 0.42);
+  transition: transform 0.12s, box-shadow 0.12s, filter 0.12s;
+}
+.primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 34px rgba(79, 110, 255, 0.55);
+  filter: brightness(1.06);
+}
+.primary:active:not(:disabled) {
+  transform: translateY(0);
+}
+.primary:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.primary:focus-visible,
+.ghost:focus-visible {
+  outline: 3px solid rgba(255, 255, 255, 0.7);
+  outline-offset: 3px;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  color: #596078;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.joinRow {
+  display: flex;
+  gap: 0.6rem;
+}
+.ghost {
+  flex-shrink: 0;
+  height: 3rem;
+  padding: 0 1.2rem;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f3f4f8;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.ghost:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.error {
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+  border-radius: 11px;
+  background: rgba(255, 82, 99, 0.12);
+  border: 1px solid rgba(255, 82, 99, 0.35);
+  color: #ffb3bb;
+  font-size: 0.9rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  color: #b8bfd6;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+.chip svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: #7c8cff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blob {
+    animation: none;
+  }
+  .primary,
+  .ghost,
+  .input {
+    transition: none;
+  }
+}

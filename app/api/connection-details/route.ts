@@ -1,4 +1,5 @@
 import { randomString } from '@/lib/client-utils';
+import { roomKeyOk } from '@/lib/auth';
 import { getLiveKitURL } from '@/lib/getLiveKitURL';
 import { ConnectionDetails } from '@/lib/types';
 import { AccessToken, AccessTokenOptions, VideoGrant } from 'livekit-server-sdk';
@@ -28,6 +29,10 @@ export async function GET(request: NextRequest) {
 
     if (typeof roomName !== 'string') {
       return new NextResponse('Missing required query parameter: roomName', { status: 400 });
+    }
+    // Solo se emiten tokens para salas con enlace firmado (?k=...), creadas con el PIN.
+    if (!roomKeyOk(roomName, request.nextUrl.searchParams.get('k'))) {
+      return new NextResponse('Enlace no valido', { status: 401 });
     }
     if (participantName === null) {
       return new NextResponse('Missing required query parameter: participantName', { status: 400 });
