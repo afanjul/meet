@@ -27,3 +27,26 @@ export function roomKeyOk(room: string, key: string | null | undefined): boolean
   if (!SECRET || !key) return false;
   return safeEqual(key, signRoom(room));
 }
+
+// Cookie de administrador: quien ha metido el PIN una vez en este navegador no tiene que
+// volver a hacerlo. La cookie no lleva el PIN, sino una firma derivada de él: si cambia el
+// PIN, todas las cookies dejan de valer.
+export const ADMIN_COOKIE = 'meet_admin';
+export const ADMIN_COOKIE_MAX_AGE = 60 * 60 * 24 * 180; // 180 días
+
+export function adminToken(): string {
+  return createHmac('sha256', SECRET).update(`admin:${PIN}`).digest('hex').slice(0, 40);
+}
+
+export function adminCookieOk(value: string | null | undefined): boolean {
+  if (!PIN || !SECRET || !value) return false;
+  return safeEqual(value, adminToken());
+}
+
+export const adminCookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax' as const,
+  path: '/',
+  maxAge: ADMIN_COOKIE_MAX_AGE,
+};

@@ -1,8 +1,4 @@
-import {
-  BackgroundBlur,
-  supportsBackgroundProcessors,
-  VirtualBackground,
-} from '@livekit/track-processors';
+import { BackgroundProcessor, supportsBackgroundProcessors } from '@livekit/track-processors';
 import type { LocalVideoTrack, Track, TrackProcessor } from 'livekit-client';
 import Desk from '../public/background-images/samantha-gades-BlIhVfXbi9s-unsplash.jpg';
 import Nature from '../public/background-images/ali-kazal-tbw_KQE3Cbg-unsplash.jpg';
@@ -12,7 +8,7 @@ import Nature from '../public/background-images/ali-kazal-tbw_KQE3Cbg-unsplash.j
 
 export type BackgroundChoice =
   | { type: 'none' }
-  | { type: 'blur' }
+  | { type: 'blur'; radius?: number }
   | { type: 'image'; src: string; custom?: boolean };
 
 export const BACKGROUND_IMAGES = [
@@ -22,7 +18,14 @@ export const BACKGROUND_IMAGES = [
 
 const STORAGE_KEY = 'meet-background';
 const CUSTOM_KEY = 'meet-background-custom';
-const BLUR_RADIUS = 12;
+export const BLUR_MIN = 4;
+export const BLUR_MAX = 40;
+export const BLUR_DEFAULT = 16;
+
+export function blurRadius(choice: BackgroundChoice): number {
+  if (choice.type !== 'blur' || typeof choice.radius !== 'number') return BLUR_DEFAULT;
+  return Math.min(BLUR_MAX, Math.max(BLUR_MIN, choice.radius));
+}
 
 export function backgroundEffectsSupported(): boolean {
   try {
@@ -46,8 +49,20 @@ export function loadBackground(): BackgroundChoice {
   return { type: 'none' };
 }
 
+const BLUR_KEY = 'meet-blur-radius';
+
+/** Última intensidad de desenfoque elegida, para recuperarla al volver a desenfocar. */
+export function loadBlurRadius(): number {
+  try {
+    const v = Number(localStorage.getItem(BLUR_KEY));
+    if (v >= BLUR_MIN && v <= BLUR_MAX) return v;
+  } catch {}
+  return BLUR_DEFAULT;
+}
+
 export function saveBackground(choice: BackgroundChoice) {
   try {
+    if (choice.type === 'blur') localStorage.setItem(BLUR_KEY, String(blurRadius(choice)));
     // La imagen propia va en otra clave: no se duplica el data URL.
     const stored =
       choice.type === 'image' && choice.custom ? { type: 'image', custom: true } : choice;
@@ -92,24 +107,39 @@ export async function prepareCustomImage(file: File): Promise<string> {
   }
 }
 
+type SwitchOptions =
+  | { mode: 'background-blur'; blurRadius: number }
+  | { mode: 'virtual-background'; imagePath: string }
+  | { mode: 'disabled' };
+
+function switchOptions(choice: BackgroundChoice): SwitchOptions {
+  if (choice.type === 'blur') return { mode: 'background-blur', blurRadius: blurRadius(choice) };
+  if (choice.type === 'image') return { mode: 'virtual-background', imagePath: choice.src };
+  return { mode: 'disabled' };
+}
+
 export function createBackgroundProcessor(
   choice: BackgroundChoice,
 ): TrackProcessor<Track.Kind.Video> | undefined {
-  if (!backgroundEffectsSupported()) return undefined;
-  if (choice.type === 'blur') return BackgroundBlur(BLUR_RADIUS);
-  if (choice.type === 'image') return VirtualBackground(choice.src);
-  return undefined;
+  if (!backgroundEffectsSupported() || choice.type === 'none') return undefined;
+  return BackgroundProcessor(switchOptions(choice)) as TrackProcessor<Track.Kind.Video>;
 }
 
-/** Aplica (o quita) el fondo a una pista de cámara local. */
+type Switchable = { switchTo: (o: SwitchOptions) => Promise<void> };
+
+/**
+ * Aplica (o quita) el fondo a una pista de cámara local. Si la pista ya tiene el procesador,
+ * cambia su modo en caliente: no recarga el modelo ni hace parpadear la imagen.
+ */
 export async function applyBackground(track: LocalVideoTrack, choice: BackgroundChoice) {
-  const processor = createBackgroundProcessor(choice);
   try {
-    if (processor) {
-      await track.setProcessor(processor);
-    } else if (track.getProcessor()) {
-      await track.stopProcessor();
+    const current = track.getProcessor() as unknown as Partial<Switchable> | undefined;
+    if (current && typeof current.switchTo === 'function') {
+      await current.switchTo(switchOptions(choice));
+      return;
     }
+    const processor = createBackgroundProcessor(choice);
+    if (processor) await track.setProcessor(processor);
   } catch (e) {
     console.warn('No se pudo aplicar el fondo', e);
   }
